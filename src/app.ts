@@ -3,14 +3,17 @@ import express from 'express';
 import { env } from './config/env.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.routes.js';
-import { authRouter } from './routes/auth/auth.routes.js';
-import { vehicleRouter } from './routes/auth/vehicle.routes.js';
-import { locationRouter } from './routes/auth/location.routes.js';
-import { routeRouter } from './routes/auth/route.routes.js';
-import { rideRouter } from './routes/auth/ride.routes.js';
-import { bookingRouter } from './routes/auth/booking.routes.js';
-import { reviewRouter } from './routes/auth/review.routes.js';
-import { notificationRouter } from './routes/auth/notification.routes.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { usersRouter } from './modules/users/users.routes.js';
+import { vehicleRouter } from './modules/vehicles/vehicles.routes.js';
+import { locationRouter } from './modules/locations/locations.routes.js';
+import { routeRouter } from './modules/routes/routes.routes.js';
+import { rideRouter } from './modules/rides/rides.routes.js';
+import { bookingRouter } from './modules/bookings/bookings.routes.js';
+import { reviewRouter } from './modules/reviews/reviews.routes.js';
+import { notificationRouter } from './modules/notifications/notifications.routes.js';
+import { captchaRouter } from './modules/captcha/captcha.routes.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
 
 export function createApp() {
   const app = express();
@@ -46,6 +49,7 @@ export function createApp() {
 
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
   app.use('/api/vehicles', vehicleRouter);
   app.use('/api/locations', locationRouter);
   app.use('/api/routes', routeRouter);
@@ -53,6 +57,8 @@ export function createApp() {
   app.use('/api/bookings', bookingRouter);
   app.use('/api/reviews', reviewRouter);
   app.use('/api/notifications', notificationRouter);
+  app.use('/api/captcha', captchaRouter);
+  app.use('/api/admin', adminRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
