@@ -102,6 +102,9 @@ export async function loginUserService(input: LoginUserInput) {
       phone: user.phone,
       email: user.email,
       role: user.role_name,
+      is_verified: user.is_verified,
+      verification_status: user.verification_status,
+      verification_reason: user.verification_reason,
     },
     accessToken,
   };

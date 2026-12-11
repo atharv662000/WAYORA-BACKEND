@@ -62,10 +62,9 @@ export async function createRoute(req: Request, res: Response) {
 }
 
 export async function getRoutes(req: Request, res: Response) {
-  const actor = {
-    id: req.authUser!.id,
-    role: req.authUser!.role,
-  };
+  const actor = req.authUser
+    ? { id: req.authUser.id, role: req.authUser.role }
+    : { id: '', role: 'passenger' as const };
 
   const routes = await getRoutesService(actor);
 
@@ -85,10 +84,9 @@ export async function getRouteById(req: Request, res: Response) {
     });
   }
 
-  const actor = {
-    id: req.authUser!.id,
-    role: req.authUser!.role,
-  };
+  const actor = req.authUser
+    ? { id: req.authUser.id, role: req.authUser.role }
+    : { id: '', role: 'passenger' as const };
 
   try {
     const route = await getRouteByIdService(parsedId.data, actor);
@@ -278,10 +276,9 @@ export async function getRouteStops(req: Request, res: Response) {
     });
   }
 
-  const actor = {
-    id: req.authUser!.id,
-    role: req.authUser!.role,
-  };
+  const actor = req.authUser
+    ? { id: req.authUser.id, role: req.authUser.role }
+    : { id: '', role: 'passenger' as const };
 
   try {
     const stops = await getRouteStopsService(parsedId.data, actor);

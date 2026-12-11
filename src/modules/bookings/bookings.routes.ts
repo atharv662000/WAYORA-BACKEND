@@ -6,6 +6,7 @@ import {
   createBooking,
   getAllBookings,
   getBookingById,
+  getDriverBookings,
   getMyBookings,
   updateBookingStatus,
 } from './bookings.controller.js';
@@ -19,6 +20,12 @@ bookingRouter.get(
   requireAuth,
   allowRoles('passenger'),
   getMyBookings,
+);
+bookingRouter.get(
+  '/driver-bookings',
+  requireAuth,
+  allowRoles('driver'),
+  getDriverBookings,
 );
 bookingRouter.get('/:id', requireAuth, getBookingById);
 bookingRouter.put(

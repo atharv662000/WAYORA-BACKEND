@@ -6,6 +6,26 @@ import type {
   UpdateRideInput,
 } from './rides.types.js';
 
+export async function findDriverVerificationStatus(driverId: string) {
+  const result = await pool.query<{
+    id: string;
+    is_active: boolean;
+    is_verified: boolean;
+    verification_status: string | null;
+    verification_reason: string | null;
+    role_name: string;
+  }>(
+    `SELECT u.id, u.is_active, u.is_verified, u.verification_status,
+            u.verification_reason, r.role_name
+     FROM users u
+     JOIN user_roles r ON r.id = u.role_id
+     WHERE u.id = $1
+     LIMIT 1`,
+    [driverId],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function findVehicleOwnerById(vehicleId: string) {
   const result = await pool.query<{ id: string; user_id: string }>(
     'SELECT id, user_id FROM vehicles WHERE id = $1',

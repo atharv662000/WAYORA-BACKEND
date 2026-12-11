@@ -3,9 +3,25 @@ BEGIN;
 ALTER TABLE routes
 ADD COLUMN created_by UUID;
 
-UPDATE routes
-SET created_by = 'af3aea35-5a0a-44a8-abf6-7a64c0eb2480'
-WHERE created_by IS NULL;
+DO $$
+DECLARE
+  fallback_owner UUID;
+BEGIN
+  SELECT u.id INTO fallback_owner
+  FROM users u
+  JOIN user_roles r ON r.id = u.role_id
+  WHERE r.role_name = 'admin'
+  ORDER BY u.created_at ASC
+  LIMIT 1;
+
+  IF fallback_owner IS NULL THEN
+    RAISE NOTICE 'No admin account available; legacy routes remain unowned.';
+  ELSE
+    UPDATE routes
+    SET created_by = fallback_owner
+    WHERE created_by IS NULL;
+  END IF;
+END $$;
 
 ALTER TABLE routes
 ALTER COLUMN created_by SET NOT NULL;

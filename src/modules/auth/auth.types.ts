@@ -1,4 +1,9 @@
 export type UserRole = 'driver' | 'passenger' | 'admin';
+export type DriverVerificationStatus =
+  | 'pending'
+  | 'verified'
+  | 'rejected'
+  | 'suspended';
 
 export interface RegisterUserInput {
   full_name: string;
@@ -23,6 +28,9 @@ export interface AuthUserRecord {
   phone: string;
   email: string | null;
   role_id: string;
+  is_verified: boolean;
+  verification_status: DriverVerificationStatus | null;
+  verification_reason: string | null;
   created_at: Date;
 }
 
@@ -33,6 +41,9 @@ export interface LoginUserRecord {
   email: string | null;
   password_hash: string;
   is_active: boolean;
+  is_verified: boolean;
+  verification_status: DriverVerificationStatus | null;
+  verification_reason: string | null;
   role_name: string;
 }
 
@@ -42,4 +53,7 @@ export interface CurrentUserRecord {
   phone: string;
   email: string | null;
   role: string;
+  is_verified: boolean;
+  verification_status: DriverVerificationStatus | null;
+  verification_reason: string | null;
 }

@@ -1,5 +1,6 @@
 import { pool } from '../../config/db.js';
 import type { BookingRecord, BookingStatus } from './bookings.types.js';
+import { isValidBookingSegment } from './booking-segment.js';
 
 const BOOKING_DETAILS_SELECT = `
   SELECT
@@ -47,6 +48,14 @@ export async function findBookingsByPassengerId(passengerId: string) {
   return result.rows;
 }
 
+export async function findBookingsByDriverId(driverId: string) {
+  const result = await pool.query(
+    `${BOOKING_DETAILS_SELECT} WHERE r.driver_id = $1 ORDER BY b.created_at DESC`,
+    [driverId],
+  );
+  return result.rows;
+}
+
 export async function findBookingDetailsById(id: string) {
   const result = await pool.query(
     `${BOOKING_DETAILS_SELECT} WHERE b.id = $1`,
@@ -59,6 +68,8 @@ export async function createBookingTransaction(params: {
   rideId: string;
   passengerId: string;
   seatsBooked: number;
+  pickupId?: string;
+  dropId?: string;
 }) {
   const client = await pool.connect();
 
@@ -69,14 +80,20 @@ export async function createBookingTransaction(params: {
       id: string;
       driver_id: string;
       departure_time: Date | string;
+      route_id: string;
+      start_location_id: string | null;
+      end_location_id: string | null;
       available_seats: number;
       price_per_seat: number;
       status: string;
     }>(
-      `SELECT id, driver_id, departure_time, available_seats, price_per_seat, status
-       FROM rides
-       WHERE id = $1
-       FOR UPDATE`,
+      `SELECT r.id, r.driver_id, r.route_id, r.departure_time,
+              r.available_seats, r.price_per_seat, r.status,
+              rt.start_location_id, rt.end_location_id
+       FROM rides r
+       JOIN routes rt ON rt.id = r.route_id
+       WHERE r.id = $1
+       FOR UPDATE OF r`,
       [params.rideId],
     );
 
@@ -111,6 +128,38 @@ export async function createBookingTransaction(params: {
       } as const;
     }
 
+    const pickupId = params.pickupId ?? ride.start_location_id;
+    const dropId = params.dropId ?? ride.end_location_id;
+    const stopsResult = await client.query<{
+      location_id: string;
+      stop_order: number;
+    }>(
+      `SELECT location_id, stop_order
+       FROM route_stops
+       WHERE route_id = $1
+       ORDER BY stop_order ASC`,
+      [ride.route_id],
+    );
+
+    if (
+      !pickupId ||
+      !dropId ||
+      !isValidBookingSegment({
+        startLocationId: ride.start_location_id,
+        endLocationId: ride.end_location_id,
+        middleStops: stopsResult.rows,
+        pickupId,
+        dropId,
+      })
+    ) {
+      await client.query('ROLLBACK');
+      return {
+        errorStatus: 400,
+        errorMessage:
+          'Pickup and drop-off must be stops on this ride, with pickup before drop-off.',
+      } as const;
+    }
+
     if (ride.available_seats < params.seatsBooked) {
       await client.query('ROLLBACK');
       return {
@@ -122,10 +171,18 @@ export async function createBookingTransaction(params: {
     const totalAmount = Number(ride.price_per_seat) * params.seatsBooked;
 
     const bookingResult = await client.query<BookingRecord>(
-      `INSERT INTO bookings (ride_id, passenger_id, seats_booked, total_amount)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO bookings
+         (ride_id, passenger_id, pickup_id, drop_id, seats_booked, total_amount)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [params.rideId, params.passengerId, params.seatsBooked, totalAmount],
+      [
+        params.rideId,
+        params.passengerId,
+        pickupId,
+        dropId,
+        params.seatsBooked,
+        totalAmount,
+      ],
     );
 
     await client.query(

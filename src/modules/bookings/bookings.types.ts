@@ -4,6 +4,8 @@ export interface BookingRecord {
   id: string;
   ride_id: string;
   passenger_id: string;
+  pickup_id: string | null;
+  drop_id: string | null;
   seats_booked: number;
   total_amount: number;
   status: BookingStatus;
@@ -13,6 +15,8 @@ export interface BookingRecord {
 export interface CreateBookingInput {
   ride_id: string;
   seats_booked: number;
+  pickup_id?: string;
+  drop_id?: string;
 }
 
 export interface UpdateBookingStatusInput {

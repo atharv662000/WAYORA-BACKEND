@@ -14,11 +14,14 @@ export async function createUserWithRole(params: {
 }): Promise<AuthUserRecord | null> {
   const result = await pool.query<AuthUserRecord>(
     `INSERT INTO users
-      (full_name, phone, email, password_hash, role_id)
-     SELECT $1, $2, $3, $4, id
+      (full_name, phone, email, password_hash, role_id, is_verified, verification_status, verification_updated_at)
+     SELECT $1, $2, $3, $4, id, FALSE,
+            CASE WHEN $5 = 'driver' THEN 'pending' ELSE NULL END,
+            CASE WHEN $5 = 'driver' THEN NOW() ELSE NULL END
      FROM user_roles
      WHERE role_name = $5
-     RETURNING id, full_name, phone, email, role_id, created_at`,
+     RETURNING id, full_name, phone, email, role_id,
+               is_verified, verification_status, verification_reason, created_at`,
     [
       params.full_name,
       params.phone,
@@ -45,7 +48,8 @@ export async function findUserForLogin(
 ): Promise<LoginUserRecord | null> {
   const result = await pool.query<LoginUserRecord>(
     `SELECT u.id, u.full_name, u.phone, u.email,
-            u.password_hash, u.is_active, r.role_name
+            u.password_hash, u.is_active, u.is_verified,
+            u.verification_status, u.verification_reason, r.role_name
      FROM users u
      LEFT JOIN user_roles r ON r.id = u.role_id
      WHERE u.phone = $1 OR LOWER(u.email) = LOWER($1)
@@ -61,6 +65,7 @@ export async function findActiveUserById(
 ): Promise<CurrentUserRecord | null> {
   const result = await pool.query<CurrentUserRecord>(
     `SELECT u.id, u.full_name, u.phone, u.email,
+            u.is_verified, u.verification_status, u.verification_reason,
             r.role_name AS role
      FROM users u
      JOIN user_roles r ON r.id = u.role_id

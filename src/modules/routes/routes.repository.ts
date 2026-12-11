@@ -31,6 +31,22 @@ export async function insertRoute(
 }
 
 export async function findAllRoutes(actor: RouteActor): Promise<RouteRecord[]> {
+  if (actor.role === 'admin' || actor.role === 'passenger') {
+    const result = await pool.query<RouteRecord>(
+      `SELECT
+         r.*,
+         sl.name AS start_location_name,
+         sl.city AS start_city,
+         el.name AS end_location_name,
+         el.city AS end_city
+       FROM routes r
+       LEFT JOIN locations sl ON sl.id = r.start_location_id
+       LEFT JOIN locations el ON el.id = r.end_location_id
+       ORDER BY r.created_at DESC`,
+    );
+    return result.rows;
+  }
+
   const result = await pool.query<RouteRecord>(
     `SELECT
        r.*,
@@ -41,9 +57,9 @@ export async function findAllRoutes(actor: RouteActor): Promise<RouteRecord[]> {
      FROM routes r
      LEFT JOIN locations sl ON sl.id = r.start_location_id
      LEFT JOIN locations el ON el.id = r.end_location_id
-     WHERE ($1 = 'admin' OR $1 = 'passenger' OR r.created_by = $2)
+     WHERE r.created_by = $1
      ORDER BY r.created_at DESC`,
-    [actor.role, actor.id],
+    [actor.id],
   );
 
   return result.rows;

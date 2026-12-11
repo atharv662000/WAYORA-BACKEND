@@ -66,6 +66,10 @@ export async function loginUser(req: Request, res: Response) {
     return res.status(400).json({
       status: 'error',
       message: 'Invalid email or mobile number or password format.',
+      errors: validation.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
     });
   }
 

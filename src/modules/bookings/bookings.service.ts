@@ -4,6 +4,7 @@ import {
   createBookingTransaction,
   findAllBookingsDetails,
   findBookingDetailsById,
+  findBookingsByDriverId,
   findBookingsByPassengerId,
   updateBookingStatusTransaction,
 } from './bookings.repository.js';
@@ -26,6 +27,8 @@ export async function createBookingService(
     rideId: input.ride_id,
     passengerId,
     seatsBooked: input.seats_booked,
+    pickupId: input.pickup_id,
+    dropId: input.drop_id,
   });
 
   if ('errorStatus' in result && result.errorStatus !== undefined) {
@@ -49,6 +52,10 @@ export async function getAllBookingsService() {
 
 export async function getMyBookingsService(passengerId: string) {
   return findBookingsByPassengerId(passengerId);
+}
+
+export async function getDriverBookingsService(driverId: string) {
+  return findBookingsByDriverId(driverId);
 }
 
 export async function getBookingByIdService(

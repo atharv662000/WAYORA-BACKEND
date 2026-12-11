@@ -5,6 +5,7 @@ import {
   createBookingService,
   getAllBookingsService,
   getBookingByIdService,
+  getDriverBookingsService,
   getMyBookingsService,
   updateBookingStatusService,
 } from './bookings.service.js';
@@ -72,6 +73,21 @@ export async function getMyBookings(req: Request, res: Response) {
   }
 
   const bookings = await getMyBookingsService(req.authUser.id);
+
+  return res.status(200).json({
+    status: 'success',
+    bookings,
+  });
+}
+
+export async function getDriverBookings(req: Request, res: Response) {
+  if (!req.authUser) {
+    return res
+      .status(401)
+      .json({ status: 'error', message: 'Authentication required.' });
+  }
+
+  const bookings = await getDriverBookingsService(req.authUser.id);
 
   return res.status(200).json({
     status: 'success',

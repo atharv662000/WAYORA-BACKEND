@@ -32,7 +32,11 @@ export async function createRide(req: Request, res: Response) {
   }
 
   try {
-    const ride = await createRideService(req.authUser.id, parsed.data);
+    const ride = await createRideService(
+      req.authUser.id,
+      req.authUser.role,
+      parsed.data,
+    );
 
     return res.status(201).json({
       status: 'success',

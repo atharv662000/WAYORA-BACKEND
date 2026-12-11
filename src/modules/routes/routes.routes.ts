@@ -15,8 +15,8 @@ import {
 export const routeRouter = Router();
 
 routeRouter.post('/', requireAuth, allowRoles('admin', 'driver'), createRoute);
-routeRouter.get('/', requireAuth, getRoutes);
-routeRouter.get('/:id', requireAuth, getRouteById);
+routeRouter.get('/', getRoutes);
+routeRouter.get('/:id', getRouteById);
 routeRouter.put('/:id', requireAuth, allowRoles('admin', 'driver'), updateRoute);
 routeRouter.delete(
   '/:id',
@@ -31,7 +31,7 @@ routeRouter.post(
   allowRoles('admin', 'driver'),
   addRouteStop,
 );
-routeRouter.get('/:id/stops', requireAuth, getRouteStops);
+routeRouter.get('/:id/stops', getRouteStops);
 routeRouter.delete(
   '/:id/stops/:stopId',
   requireAuth,

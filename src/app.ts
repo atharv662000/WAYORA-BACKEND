@@ -14,6 +14,8 @@ import { reviewRouter } from './modules/reviews/reviews.routes.js';
 import { notificationRouter } from './modules/notifications/notifications.routes.js';
 import { captchaRouter } from './modules/captcha/captcha.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
+import { communityRouter } from './modules/communities/communities.routes.js';
+import { complaintRouter } from './modules/complaints/complaints.routes.js';
 
 export function createApp() {
   const app = express();
@@ -59,6 +61,8 @@ export function createApp() {
   app.use('/api/notifications', notificationRouter);
   app.use('/api/captcha', captchaRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/communities', communityRouter);
+  app.use('/api/complaints', complaintRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

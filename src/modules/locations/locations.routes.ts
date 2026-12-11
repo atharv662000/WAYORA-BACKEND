@@ -12,4 +12,4 @@ locationRouter.post(
   createLocation,
 );
 
-locationRouter.get('/', requireAuth, getLocations);
+locationRouter.get('/', getLocations);

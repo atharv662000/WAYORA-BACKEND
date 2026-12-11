@@ -1,6 +1,7 @@
 import { notifyRidePassengers } from '../../utils/notify.js';
 import {
   deleteRideById,
+  findDriverVerificationStatus,
   findRideDetailsById,
   findRideOwnershipAndSeats,
   findRides,
@@ -28,8 +29,41 @@ export class RideServiceError extends Error {
 
 export async function createRideService(
   driverId: string,
+  userRole: string,
   input: CreateRideInput,
 ) {
+  if (userRole !== 'admin') {
+    const driver = await findDriverVerificationStatus(driverId);
+    if (!driver || !driver.is_active) {
+      throw new RideServiceError(
+        403,
+        'Your account is inactive or unavailable.',
+      );
+    }
+
+    if (driver.verification_status !== 'verified') {
+      const reasonSuffix = driver.verification_reason
+        ? ` Reason: ${driver.verification_reason}`
+        : '';
+      if (driver.verification_status === 'rejected') {
+        throw new RideServiceError(
+          403,
+          `Your driver verification was rejected and you cannot publish rides.${reasonSuffix}`,
+        );
+      }
+      if (driver.verification_status === 'suspended') {
+        throw new RideServiceError(
+          403,
+          `Your driver account is suspended and cannot publish rides.${reasonSuffix}`,
+        );
+      }
+      throw new RideServiceError(
+        403,
+        'Your driver account is pending admin verification. You can publish rides once verified.',
+      );
+    }
+  }
+
   if (input.available_seats > input.total_seats) {
     throw new RideServiceError(400, 'available_seats cannot exceed total_seats.');
   }
@@ -39,7 +73,7 @@ export async function createRideService(
     throw new RideServiceError(404, 'Vehicle not found.');
   }
 
-  if (vehicle.user_id !== driverId) {
+  if (userRole !== 'admin' && vehicle.user_id !== driverId) {
     throw new RideServiceError(
       403,
       'You can only create rides with your own vehicle.',
