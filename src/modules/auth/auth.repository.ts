@@ -76,3 +76,26 @@ export async function findActiveUserById(
 
   return result.rows[0] ?? null;
 }
+
+export async function findAuthContextById(userId: string): Promise<{
+  id: string;
+  is_active: boolean;
+  verification_status: string | null;
+  role_name: string;
+} | null> {
+  const result = await pool.query<{
+    id: string;
+    is_active: boolean;
+    verification_status: string | null;
+    role_name: string;
+  }>(
+    `SELECT u.id, u.is_active, u.verification_status, r.role_name
+     FROM users u
+     LEFT JOIN user_roles r ON r.id = u.role_id
+     WHERE u.id = $1
+     LIMIT 1`,
+    [userId],
+  );
+
+  return result.rows[0] ?? null;
+}

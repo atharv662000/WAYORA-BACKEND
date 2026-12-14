@@ -8,7 +8,7 @@ export const locationRouter = Router();
 locationRouter.post(
   '/',
   requireAuth,
-  allowRoles('admin', 'driver'),
+  allowRoles('admin'),
   createLocation,
 );
 

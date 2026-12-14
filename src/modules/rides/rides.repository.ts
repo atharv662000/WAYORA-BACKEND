@@ -41,6 +41,17 @@ export async function routeExistsForRide(routeId: string): Promise<boolean> {
   return (result.rowCount ?? 0) > 0;
 }
 
+export async function findRideRouteOwnership(routeId: string) {
+  const result = await pool.query<{
+    id: string;
+    created_by: string;
+  }>(
+    'SELECT id, created_by FROM routes WHERE id = $1',
+    [routeId],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function insertRide(
   driverId: string,
   input: CreateRideInput,
@@ -88,7 +99,6 @@ export async function findRides(query: ListRidesQuery) {
     `SELECT
        r.*,
        u.full_name AS driver_name,
-       u.phone AS driver_phone,
        v.vehicle_type,
        v.brand AS vehicle_brand,
        v.model AS vehicle_model,
@@ -143,7 +153,6 @@ export async function findRideDetailsById(id: string) {
     `SELECT
        r.*,
        u.full_name AS driver_name,
-       u.phone AS driver_phone,
        v.vehicle_type,
        v.brand AS vehicle_brand,
        v.model AS vehicle_model,

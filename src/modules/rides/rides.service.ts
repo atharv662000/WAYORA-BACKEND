@@ -2,6 +2,7 @@ import { notifyRidePassengers } from '../../utils/notify.js';
 import {
   deleteRideById,
   findDriverVerificationStatus,
+  findRideRouteOwnership,
   findRideDetailsById,
   findRideOwnershipAndSeats,
   findRides,
@@ -9,9 +10,9 @@ import {
   findVehicleOwnerById,
   insertRide,
   rideHasBookings,
-  routeExistsForRide,
   updateRideById,
 } from './rides.repository.js';
+import { sanitizePublicRide } from './rides.privacy.js';
 import type {
   CreateRideInput,
   ListRidesQuery,
@@ -27,41 +28,75 @@ export class RideServiceError extends Error {
   }
 }
 
+export function validateRideRouteOwnership(
+  route: { created_by: string } | null,
+  _userId: string,
+  _userRole: string,
+) {
+  if (!route) {
+    throw new RideServiceError(404, 'Route not found.');
+  }
+}
+
+export function validateDriverRideApproval(
+  driver: {
+    is_active: boolean;
+    verification_status: string | null;
+    verification_reason: string | null;
+    role_name: string;
+  } | null,
+) {
+  if (!driver || driver.role_name !== 'driver') {
+    throw new RideServiceError(
+      403,
+      'A driver account is required to publish rides.',
+    );
+  }
+  if (!driver.is_active) {
+    throw new RideServiceError(
+      403,
+      'Your account is inactive or unavailable.',
+    );
+  }
+
+  if (driver.verification_status !== 'verified') {
+    const reasonSuffix = driver.verification_reason
+      ? ` Reason: ${driver.verification_reason}`
+      : '';
+    if (driver.verification_status === 'rejected') {
+      throw new RideServiceError(
+        403,
+        `Your driver verification was rejected and you cannot publish rides.${reasonSuffix}`,
+      );
+    }
+    if (driver.verification_status === 'suspended') {
+      throw new RideServiceError(
+        403,
+        `Your driver account is suspended and cannot publish rides.${reasonSuffix}`,
+      );
+    }
+    throw new RideServiceError(
+      403,
+      'Your driver account is pending admin verification. You can publish rides once verified.',
+    );
+  }
+}
+
 export async function createRideService(
   driverId: string,
   userRole: string,
   input: CreateRideInput,
 ) {
-  if (userRole !== 'admin') {
-    const driver = await findDriverVerificationStatus(driverId);
-    if (!driver || !driver.is_active) {
-      throw new RideServiceError(
-        403,
-        'Your account is inactive or unavailable.',
-      );
-    }
+  if (userRole !== 'admin' && userRole !== 'driver') {
+    throw new RideServiceError(
+      403,
+      'A driver account is required to publish rides.',
+    );
+  }
 
-    if (driver.verification_status !== 'verified') {
-      const reasonSuffix = driver.verification_reason
-        ? ` Reason: ${driver.verification_reason}`
-        : '';
-      if (driver.verification_status === 'rejected') {
-        throw new RideServiceError(
-          403,
-          `Your driver verification was rejected and you cannot publish rides.${reasonSuffix}`,
-        );
-      }
-      if (driver.verification_status === 'suspended') {
-        throw new RideServiceError(
-          403,
-          `Your driver account is suspended and cannot publish rides.${reasonSuffix}`,
-        );
-      }
-      throw new RideServiceError(
-        403,
-        'Your driver account is pending admin verification. You can publish rides once verified.',
-      );
-    }
+  if (userRole === 'driver') {
+    const driver = await findDriverVerificationStatus(driverId);
+    validateDriverRideApproval(driver);
   }
 
   if (input.available_seats > input.total_seats) {
@@ -80,16 +115,15 @@ export async function createRideService(
     );
   }
 
-  const routeExists = await routeExistsForRide(input.route_id);
-  if (!routeExists) {
-    throw new RideServiceError(404, 'Route not found.');
-  }
+  const route = await findRideRouteOwnership(input.route_id);
+  validateRideRouteOwnership(route, driverId, userRole);
 
   return insertRide(driverId, input);
 }
 
 export async function getRidesService(query: ListRidesQuery) {
-  return findRides(query);
+  const rides = await findRides(query);
+  return rides.map((ride: Record<string, unknown>) => sanitizePublicRide(ride));
 }
 
 export async function getMyRidesService(driverId: string) {
@@ -101,7 +135,7 @@ export async function getRideByIdService(id: string) {
   if (!ride) {
     throw new RideServiceError(404, 'Ride not found.');
   }
-  return ride;
+  return sanitizePublicRide(ride as Record<string, unknown>);
 }
 
 export async function updateRideService(

@@ -2,12 +2,13 @@ import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { closeDatabasePool } from './config/db.js';
 import { env } from './config/env.js';
+import { SERVER_HOST } from './server.binding.js';
 
 const app = createApp();
 let isShuttingDown = false;
 
-const server: Server = app.listen(env.PORT, () => {
-  console.log(`WAYORA backend listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+const server: Server = app.listen(env.PORT, SERVER_HOST, () => {
+  console.log(`WAYORA backend listening on http://${SERVER_HOST}:${env.PORT} (${env.NODE_ENV})`);
 });
 
 async function shutdown(signal: string): Promise<void> {

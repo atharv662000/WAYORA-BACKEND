@@ -72,10 +72,32 @@ export async function getMyReviewsService(passengerId: string) {
   return findReviewsByPassengerId(passengerId);
 }
 
-export async function getReviewByIdService(id: string) {
+export function canUserViewReview(
+  review: { passenger_id: string; driver_id: string },
+  userId: string,
+  userRole: string,
+): boolean {
+  return (
+    userRole === 'admin' ||
+    review.passenger_id === userId ||
+    review.driver_id === userId
+  );
+}
+
+export async function getReviewByIdService(
+  id: string,
+  userId: string,
+  userRole: string,
+) {
   const review = await findReviewDetailsById(id);
   if (!review) {
     throw new ReviewServiceError(404, 'Review not found.');
+  }
+  if (!canUserViewReview(review, userId, userRole)) {
+    throw new ReviewServiceError(
+      403,
+      'You are not authorized to view this review.',
+    );
   }
   return review;
 }

@@ -6,9 +6,10 @@ import {
   findRouteById,
   findRouteLocations,
   findRouteStopsByRouteId,
-  insertRoute,
+  createRoutePairTransaction,
+  createReverseRouteTransaction,
   insertRouteStop,
-  updateRouteById,
+  updateRouteWithStops,
 } from './routes.repository.js';
 
 import type {
@@ -25,6 +26,10 @@ export class RouteServiceError extends Error {
   ) {
     super(message);
   }
+}
+
+export function reverseIntermediateStopIds(stopIds: string[]): string[] {
+  return [...stopIds].reverse();
 }
 
 async function verifyRouteOwnership(
@@ -51,6 +56,9 @@ export async function createRouteService(
   input: CreateRouteInput,
   actor: RouteActor,
 ) {
+  if (actor.role !== 'admin') {
+    throw new RouteServiceError(403, 'Only administrators can create routes.');
+  }
   if (input.start_location_id === input.end_location_id) {
     throw new RouteServiceError(
       400,
@@ -58,7 +66,33 @@ export async function createRouteService(
     );
   }
 
-  return insertRoute(input, actor.id);
+  const result = await createRoutePairTransaction(input, actor.id);
+  return {
+    route: result.forward,
+    reverse_route: result.reverse,
+    duplicate_reverse: result.duplicateReverse,
+  };
+}
+
+export async function createReverseRouteService(
+  routeId: string,
+  actor: RouteActor,
+) {
+  if (actor.role !== 'admin') {
+    throw new RouteServiceError(403, 'Only administrators can create reverse routes.');
+  }
+  try {
+    return await createReverseRouteTransaction(routeId, actor.id);
+  } catch (error) {
+    const statusCode = (error as { statusCode?: number }).statusCode;
+    if (statusCode) {
+      throw new RouteServiceError(
+        statusCode,
+        error instanceof Error ? error.message : 'Reverse route operation failed.',
+      );
+    }
+    throw error;
+  }
 }
 
 export async function getRoutesService(actor: RouteActor) {
@@ -69,8 +103,6 @@ export async function getRouteByIdService(
   id: string,
   actor: RouteActor,
 ) {
-  await verifyRouteOwnership(id, actor);
-
   const route = await findRouteById(id);
 
   if (!route) {
@@ -81,7 +113,11 @@ export async function getRouteByIdService(
 
   return {
     ...route,
-    stops,
+    stops: stops.map((stop) => ({
+      ...stop,
+      pickup: stop.location_id !== route.end_location_id,
+      dropoff: stop.location_id !== route.start_location_id,
+    })),
   };
 }
 
@@ -90,6 +126,9 @@ export async function updateRouteService(
   input: UpdateRouteInput,
   actor: RouteActor,
 ) {
+  if (actor.role !== 'admin') {
+    throw new RouteServiceError(403, 'Only administrators can edit routes.');
+  }
   const existing = await verifyRouteOwnership(id, actor);
 
   const nextStart = input.start_location_id ?? existing.start_location_id;
@@ -101,8 +140,18 @@ export async function updateRouteService(
       'Start and end locations cannot be the same.',
     );
   }
+  const stops = input.intermediate_stop_ids ?? [];
+  if (new Set(stops).size !== stops.length) {
+    throw new RouteServiceError(400, 'A stop cannot appear twice.');
+  }
+  if (nextStart && stops.includes(nextStart)) {
+    throw new RouteServiceError(400, 'An intermediate stop cannot equal the start location.');
+  }
+  if (nextEnd && stops.includes(nextEnd)) {
+    throw new RouteServiceError(400, 'An intermediate stop cannot equal the destination.');
+  }
 
-  const updated = await updateRouteById(id, input, actor);
+  const updated = await updateRouteWithStops(id, input, actor);
 
   if (!updated) {
     throw new RouteServiceError(404, 'Route not found.');
@@ -115,6 +164,9 @@ export async function deleteRouteService(
   id: string,
   actor: RouteActor,
 ) {
+  if (actor.role !== 'admin') {
+    throw new RouteServiceError(403, 'Only administrators can delete routes.');
+  }
   await verifyRouteOwnership(id, actor);
 
   const deleted = await deleteRouteById(id, actor);
@@ -129,6 +181,9 @@ export async function addRouteStopService(
   input: CreateRouteStopInput,
   actor: RouteActor,
 ) {
+  if (actor.role !== 'admin') {
+    throw new RouteServiceError(403, 'Only administrators can edit route stops.');
+  }
   await verifyRouteOwnership(routeId, actor);
 
   return insertRouteStop(routeId, input);
@@ -138,9 +193,16 @@ export async function getRouteStopsService(
   routeId: string,
   actor: RouteActor,
 ) {
-  await verifyRouteOwnership(routeId, actor);
-
-  return findRouteStopsByRouteId(routeId);
+  const route = await findRouteById(routeId);
+  if (!route) {
+    throw new RouteServiceError(404, 'Route not found.');
+  }
+  const stops = await findRouteStopsByRouteId(routeId);
+  return stops.map((stop) => ({
+    ...stop,
+    pickup: stop.location_id !== route.end_location_id,
+    dropoff: stop.location_id !== route.start_location_id,
+  }));
 }
 
 export async function deleteRouteStopService(
@@ -148,6 +210,9 @@ export async function deleteRouteStopService(
   stopId: string,
   actor: RouteActor,
 ) {
+  if (actor.role !== 'admin') {
+    throw new RouteServiceError(403, 'Only administrators can edit route stops.');
+  }
   await verifyRouteOwnership(routeId, actor);
 
   const deleted = await deleteRouteStopById(stopId, routeId);

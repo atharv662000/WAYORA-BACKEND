@@ -45,6 +45,13 @@ const allowedOrigins = parsed.data.CORS_ORIGIN.split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+if (parsed.data.NODE_ENV === 'production') {
+  const productionOrigin = 'https://13.201.141.23';
+  if (!allowedOrigins.includes(productionOrigin)) {
+    allowedOrigins.push(productionOrigin);
+  }
+}
+
 if (allowedOrigins.length === 0) {
   throw new Error(
     'Invalid backend environment configuration: CORS_ORIGIN must contain at least one origin',

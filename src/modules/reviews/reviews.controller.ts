@@ -83,6 +83,12 @@ export async function getMyReviews(req: Request, res: Response) {
 }
 
 export async function getReviewById(req: Request, res: Response) {
+  if (!req.authUser) {
+    return res
+      .status(401)
+      .json({ status: 'error', message: 'Authentication required.' });
+  }
+
   const parsedId = uuidSchema.safeParse(req.params.id);
   if (!parsedId.success) {
     return res
@@ -91,7 +97,11 @@ export async function getReviewById(req: Request, res: Response) {
   }
 
   try {
-    const review = await getReviewByIdService(parsedId.data);
+    const review = await getReviewByIdService(
+      parsedId.data,
+      req.authUser.id,
+      req.authUser.role,
+    );
 
     return res.status(200).json({
       status: 'success',

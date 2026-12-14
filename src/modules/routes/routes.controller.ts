@@ -2,6 +2,7 @@
 import type { Request, Response } from 'express';
 import {
   addRouteStopService,
+  createReverseRouteService,
   createRouteService,
   deleteRouteService,
   deleteRouteStopService,
@@ -36,12 +37,19 @@ export async function createRoute(req: Request, res: Response) {
   };
 
   try {
-    const route = await createRouteService(parsed.data, actor);
+    const created = await createRouteService(parsed.data, actor);
+    const message = created.duplicate_reverse
+      ? 'Route created. The reverse route already exists, so it was not duplicated.'
+      : created.reverse_route
+        ? 'Forward and reverse routes created successfully.'
+        : 'Route created successfully.';
 
     return res.status(201).json({
       status: 'success',
-      message: 'Route created successfully.',
-      route,
+      message,
+      route: created.route,
+      reverse_route: created.reverse_route,
+      duplicate_reverse: created.duplicate_reverse,
     });
   } catch (error: unknown) {
     if (error instanceof RouteServiceError) {
@@ -50,11 +58,50 @@ export async function createRoute(req: Request, res: Response) {
         message: error.message,
       });
     }
+    const customStatus = (error as { statusCode?: number }).statusCode;
+    if (customStatus) {
+      return res.status(customStatus).json({
+        status: 'error',
+        message: error instanceof Error ? error.message : 'Route operation failed.',
+      });
+    }
     const pgCode = (error as { code?: string }).code;
     if (pgCode === '23503') {
       return res.status(400).json({
         status: 'error',
         message: 'Referenced start_location_id or end_location_id does not exist.',
+      });
+    }
+    throw error;
+  }
+}
+
+export async function createReverseRoute(req: Request, res: Response) {
+  const parsedId = uuidSchema.safeParse(req.params.id);
+  if (!parsedId.success) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Invalid route ID.',
+    });
+  }
+
+  const actor = {
+    id: req.authUser!.id,
+    role: req.authUser!.role,
+  };
+
+  try {
+    const result = await createReverseRouteService(parsedId.data, actor);
+    return res.status(201).json({
+      status: 'success',
+      message: 'Reverse route created successfully.',
+      route: result.route,
+    });
+  } catch (error) {
+    if (error instanceof RouteServiceError) {
+      return res.status(error.statusCode).json({
+        status: 'error',
+        message: error.message,
       });
     }
     throw error;

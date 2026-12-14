@@ -2,6 +2,7 @@
 import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { findAuthContextById } from '../modules/auth/auth.repository.js';
 
 declare global {
   namespace Express {
@@ -14,7 +15,17 @@ declare global {
   }
 }
 
-export const requireAuth: RequestHandler = (req, res, next) => {
+type AuthContextRevalidator = (userId: string) => Promise<{
+  id: string;
+  is_active: boolean;
+  verification_status: string | null;
+  role_name: string;
+} | null>;
+
+export function createRequireAuth(
+  revalidateAuthContext: AuthContextRevalidator,
+): RequestHandler {
+  return (req, res, next) => {
   const authorization = req.headers.authorization;
 
   if (!authorization || !authorization.startsWith('Bearer ')) {
@@ -42,16 +53,65 @@ export const requireAuth: RequestHandler = (req, res, next) => {
       return;
     }
 
-    req.authUser = {
-      id: decoded.sub,
-      role: decoded.role,
-    };
+    const subject = decoded.sub;
+    const tokenRole = decoded.role;
 
-    next();
+    void (async () => {
+      try {
+        const currentUser = await revalidateAuthContext(subject);
+
+        if (!currentUser) {
+          res.status(401).json({
+            status: 'error',
+            message: 'Authentication account no longer exists.',
+          });
+          return;
+        }
+
+        if (!currentUser.is_active) {
+          res.status(403).json({
+            status: 'error',
+            message: 'This account is inactive.',
+          });
+          return;
+        }
+
+        if (currentUser.verification_status === 'suspended') {
+          res.status(403).json({
+            status: 'error',
+            message: 'This account is suspended.',
+          });
+          return;
+        }
+
+        if (currentUser.role_name !== tokenRole) {
+          res.status(403).json({
+            status: 'error',
+            message: 'Authentication role is no longer valid.',
+          });
+          return;
+        }
+
+        req.authUser = {
+          id: currentUser.id,
+          role: currentUser.role_name,
+        };
+
+        next();
+      } catch {
+        res.status(500).json({
+          status: 'error',
+          message: 'Unable to verify authentication account.',
+        });
+      }
+    })();
   } catch {
     res.status(401).json({
       status: 'error',
       message: 'Invalid or expired authentication token.',
     });
   }
-};
+  };
+}
+
+export const requireAuth = createRequireAuth(findAuthContextById);

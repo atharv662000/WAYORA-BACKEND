@@ -21,6 +21,7 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
 
   app.use(
     cors({
@@ -32,6 +33,9 @@ export function createApp() {
         callback(new AppError(403, 'Origin not allowed by CORS.', 'CORS_FORBIDDEN'));
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      optionsSuccessStatus: 204,
     }),
   );
 
